@@ -1,0 +1,1 @@
+Python students solve practical problems. The lab uses Python for file work. Students use Python to solve practical problems, and the students share their results.

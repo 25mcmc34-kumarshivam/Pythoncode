@@ -1,0 +1,4 @@
+<employees>
+  <employee id="10"><name>Sharma</name><salary>10000</salary></employee>
+  <employee id="20"><name>Reddy</name><salary>12000</salary></employee>
+</employees>

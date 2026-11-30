@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CA518 Python Practical</title>
+  <style>
+    :root { font: 16px/1.55 system-ui, sans-serif; color: #182840; background: #f3f6fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(67rem, calc(100% - 2rem)); margin: auto; padding: 2.5rem 0 4rem; }
+    h1 { font-size: clamp(2rem, 6vw, 3.35rem); line-height: 1.1; margin: 0 0 1rem; letter-spacing: -.04em; }
+    a { color: #214ea2; }
+    nav, .controls, .progress, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; }
+    nav { margin: 1rem 0 1.35rem; }
+    .controls { padding: 1rem; background: #e6edfa; border-radius: .8rem; }
+    label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    input, select, button { font: inherit; color: inherit; }
+    input[type=search], select, button { border: 1px solid #8090ab; border-radius: .45rem; padding: .4rem .6rem; background: #fff; }
+    input[type=search] { width: min(22rem, 100%); }
+    button, summary, input[type=checkbox] { cursor: pointer; }
+    :focus-visible { outline: 3px solid #295cc2; outline-offset: 2px; }
+    .progress { margin: 1rem 0 0; }
+    progress { width: min(13rem, 50%); accent-color: #2851a3; }
+    article { padding: .65rem 1rem; margin: .55rem 0; background: white; border: 1px solid #cdd7e9; border-radius: .55rem; }
+    article > label { float: right; padding-left: .7rem; }
+    summary { font-weight: 650; }
+    pre { max-height: 26rem; overflow: auto; margin: .5rem 0 1rem; padding: 1rem; border-radius: .55rem; color: #edf3ff; background: #17243a; tab-size: 4; }
+    h2 { border-bottom: 1px solid #ccd6e9; padding-bottom: .3rem; margin-top: 1.65rem; }
+    h3 { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CA518 Python Practical</h1>
+    <nav aria-label="Study resources">
+      <a href="STUDY_PLAN.md">One-day plan</a>
+      <a href="16_PYQ_Minor_1/QUESTIONS.md">Minor 1</a>
+      <a href="17_PYQ_Minor_2/QUESTIONS.md">Minor 2</a>
+      <a href="19_Mock_Practical_Exams/README.md">Mock papers</a>
+      <a href="CHEAT_SHEET.md">Syntax cheatsheet</a>
+    </nav>
+  </header>
+  <div class="controls">
+    <label>Search <input id="search" type="search" placeholder="e.g. solve, regex, salary"></label>
+    <label>Topic <select id="topic"><option value="">All topics</option></select></label>
+    <label><input id="unfinished" type="checkbox"> Unfinished only</label>
+  </div>
+  <div class="progress">
+    <progress id="progress" aria-label="Practice progress"></progress>
+    <span id="report" aria-live="polite"></span>
+  </div>
+  <p id="storage" role="status" hidden>Progress is saved for this tab. This browser disabled local storage for the file.</p>
+  <div id="exercises"></div>
+</main>
+<script type="application/json" id="data">@@PAYLOAD@@</script>
+<script>
+  "use strict";
+  const entries = JSON.parse(document.getElementById("data").textContent);
+  const byId = id => document.getElementById(id);
+  const key = "ca518-practice-progress-v1";
+  let done;
+  try { done = new Set(JSON.parse(localStorage.getItem(key) || "[]")); }
+  catch { done = new Set(); byId("storage").hidden = false; }
+  const element = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  for (const topic of new Set(entries.map(entry => entry.topic))) {
+    byId("topic").add(new Option(topic, topic));
+  }
+  function updateProgress() {
+    const count = entries.filter(entry => done.has(entry.path)).length;
+    byId("progress").max = entries.length;
+    byId("progress").value = count;
+    byId("report").textContent = count + " of " + entries.length + " completed (" + Math.round(100 * count / entries.length) + "%)";
+  }
+  async function copyCode(source, status) {
+    try {
+      await navigator.clipboard.writeText(source);
+      status.textContent = "Copied";
+    } catch {
+      const field = element("textarea");
+      field.value = source;
+      status.after(field);
+      field.select();
+      if (document.execCommand("copy")) {
+        field.remove();
+        status.textContent = "Copied";
+      } else {
+        status.textContent = "Press Ctrl+C to copy the selected code.";
+      }
+    }
+  }
+  function render() {
+    const needle = byId("search").value.trim().toLowerCase();
+    const topic = byId("topic").value;
+    const unfinished = byId("unfinished").checked;
+    const view = document.createDocumentFragment();
+    let previous;
+    for (const entry of entries) {
+      if ((topic && entry.topic !== topic) || (unfinished && done.has(entry.path))) continue;
+      if (![entry.title, entry.topic, entry.source].some(value => value.toLowerCase().includes(needle))) continue;
+      if (previous !== entry.topic) view.append(element("h2", entry.topic));
+      previous = entry.topic;
+      const card = element("article");
+      const label = element("label");
+      const check = element("input");
+      check.type = "checkbox";
+      check.checked = done.has(entry.path);
+      check.setAttribute("aria-label", "Completed " + entry.title);
+      check.addEventListener("change", () => {
+        if (check.checked) done.add(entry.path);
+        else done.delete(entry.path);
+        try { localStorage.setItem(key, JSON.stringify([...done])); }
+        catch { byId("storage").hidden = false; }
+        updateProgress();
+        if (unfinished) render();
+      });
+      label.append(check, " Done");
+      const details = element("details");
+      const actions = element("div");
+      actions.className = "actions";
+      const file = element("a", "Open Python file");
+      file.href = entry.path;
+      const copy = element("button", "Copy code");
+      const status = element("span");
+      status.setAttribute("role", "status");
+      copy.addEventListener("click", () => copyCode(entry.source, status));
+      actions.append(file, copy, status);
+      details.append(element("summary", entry.title), actions, element("h3", "Solution"),
+        element("pre", entry.source), element("h3", "Sample output"), element("pre", entry.output));
+      card.append(label, details);
+      view.append(card);
+    }
+    if (!view.childNodes.length) view.append(element("p", "No exercises match."));
+    byId("exercises").replaceChildren(view);
+  }
+  byId("search").addEventListener("input", render);
+  byId("topic").addEventListener("change", render);
+  byId("unfinished").addEventListener("change", render);
+  updateProgress();
+  render();
+</script>
+</body>
+</html>
